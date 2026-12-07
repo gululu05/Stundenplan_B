@@ -7,6 +7,7 @@ import pytest
 from database import (
     connect_database,
     create_user,
+    delete_lesson,
     get_lessons,
     get_subject_preferences,
     get_subjects,
@@ -124,3 +125,27 @@ def test_get_subjects(tmp_path: Path) -> None:
     assert get_subjects(user_a, db_path) == {"dynamik": "Dynamik"}
 
     assert get_subjects(user_b, db_path) == {}
+
+
+def test_delete_lesson(tmp_path: Path) -> None:
+    db_path = tmp_path / "test.db"
+    init_database(db_path)
+
+    user_a = create_user("Student_A", db_path)
+
+    lesson = Lesson(
+        event_id="event_1",
+        subject_id="dynamik",
+        subject_name="Dynamik",
+        start=datetime(2026, 11, 25, 8, 15, tzinfo=UTC),
+        end=datetime(2026, 11, 25, 9, 45, tzinfo=UTC),
+    )
+
+    save_lessons(user_a, [lesson], db_path)
+    delete_lesson(user_a, "event_1", db_path)
+
+    assert get_lessons(user_a, db_path) == []
+
+    # Deleting a lesson that does not exist should raise an error
+    with pytest.raises(ValueError, match="not found"):
+        delete_lesson(user_a, "event_1", db_path)

@@ -36,6 +36,14 @@ Represents an imported calendar event.
 | `location` | `str` | Optional location. |
 | `description` | `str` | Optional additional information. |
 
+The weekday and time of a lesson are read from `start` and `end`, so they do not have to be stored separately:
+
+| Property | Type | Description |
+|---|---|---|
+| `weekday` | `str` | Weekday in English, for example `"Monday"`. |
+| `start_time` | `time` | Start time without the date. |
+| `end_time` | `time` | End time without the date. |
+
 ### SubjectPreferences
 
 Represents the personal preferences of a user for a subject.
@@ -84,6 +92,7 @@ All database functions are implemented in `src/database.py`.
 | `create_user(username)` | `int` | Creates a user and returns the user ID. |
 | `save_lessons(user_id, lessons)` | `None` | Stores lessons and creates missing subjects and preferences. |
 | `get_lessons(user_id)` | `list[Lesson]` | Returns all stored lessons of a user. |
+| `delete_lesson(user_id, event_id)` | `None` | Deletes a lesson. Raises `ValueError` if it does not exist. |
 | `get_subjects(user_id)` | `dict[str, str]` | Returns subject IDs and display names. |
 | `get_subject_preferences(user_id)` | `list[SubjectPreferences]` | Returns personal subject preferences. |
 | `update_subject_preferences(user_id, preferences)` | `None` | Updates the preferences of a subject. |
@@ -157,16 +166,86 @@ with TemporaryDirectory() as directory:
 
 This example uses a temporary database and does not modify the actual application database.
 
-## 5. Module Integration
+## 5. Timetable Module
+
+The timetable module in `src/timetable/` lets a user manage their personal timetable. It checks the lessons before they are saved and uses the database module for storage.
+
+| Method | Return type | Description |
+|---|---|---|
+| `Timetable(user_id)` | – | Creates the timetable of a user. |
+| `get_lessons()` | `list[Lesson]` | Returns all lessons sorted by start time. |
+| `get_lessons_on(weekday)` | `list[Lesson]` | Returns all lessons on a weekday, for example `"Monday"`. |
+| `add_lesson(lesson)` | `None` | Adds a new lesson. |
+| `update_lesson(lesson)` | `None` | Replaces the lesson with the same `event_id`. |
+| `remove_lesson(event_id)` | `None` | Removes a lesson. |
+
+A `ValueError` is raised if:
+
+- the `event_id` or the subject name is empty,
+- the lesson ends before it starts,
+- the lesson does not start and end on the same day,
+- a lesson is added with an `event_id` that already exists,
+- a lesson is updated or removed that does not exist.
+
+### Adding a Lesson
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Timetable
+    participant Database
+
+    User->>Timetable: add_lesson(lesson)
+    Timetable->>Timetable: _check_lesson(lesson)
+    Timetable->>Database: get_lessons(user_id)
+    Database-->>Timetable: existing lessons
+    alt event_id already exists
+        Timetable-->>User: ValueError
+    else new lesson
+        Timetable->>Database: save_lessons(user_id, [lesson])
+    end
+```
+
+### Usage Example
+
+```python
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from models import Lesson
+from timetable import Timetable
+
+timetable = Timetable(user_id)
+
+lesson = Lesson(
+    event_id="example_1",
+    subject_id="dynamik",
+    subject_name="Dynamik",
+    start=datetime(2026, 12, 1, 8, 15, tzinfo=ZoneInfo("Europe/Zurich")),
+    end=datetime(2026, 12, 1, 9, 45, tzinfo=ZoneInfo("Europe/Zurich")),
+)
+
+timetable.add_lesson(lesson)
+
+lesson.location = "Room 2.04"
+timetable.update_lesson(lesson)
+
+tuesday_lessons = timetable.get_lessons_on("Tuesday")
+
+timetable.remove_lesson("example_1")
+```
+
+## 6. Module Integration
 
 - **Calendar module:** Imports calendar events and provides `Lesson` objects.
 - **Database module:** Stores and retrieves timetables and personal preferences.
+- **Timetable module:** Adds, updates and removes lessons of a user.
 - **User interface:** Displays subjects and allows users to configure their preferences.
 - **Weather module:** Provides weather forecasts and snow conditions.
 - **Recommendation engine:** Evaluates weather conditions, missed lessons and personal subject preferences.
 - **Main application:** Connects the individual modules.
 
-## 6. Persistence and Limitations
+## 7. Persistence and Limitations
 
 The database file and personal ICS files must not be committed to Git or included in Docker images.
 

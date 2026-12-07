@@ -77,3 +77,54 @@ def test_get_lessons_on_weekday(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Unknown weekday"):
         timetable.get_lessons_on("Montag")
+
+
+def test_update_lesson(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+    timetable.add_lesson(create_lesson())
+
+    changed_lesson = create_lesson()
+    changed_lesson.start = datetime(2026, 12, 1, 10, 15, tzinfo=UTC)
+    changed_lesson.end = datetime(2026, 12, 1, 11, 45, tzinfo=UTC)
+    changed_lesson.location = "Room 2.04"
+
+    timetable.update_lesson(changed_lesson)
+
+    assert timetable.get_lessons() == [changed_lesson]
+
+
+def test_update_lesson_that_does_not_exist(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+
+    with pytest.raises(ValueError, match="not found"):
+        timetable.update_lesson(create_lesson())
+
+    assert timetable.get_lessons() == []
+
+
+def test_update_lesson_with_wrong_time(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+    lesson = create_lesson()
+    timetable.add_lesson(lesson)
+
+    changed_lesson = create_lesson()
+    changed_lesson.end = datetime(2026, 12, 1, 7, 0, tzinfo=UTC)
+
+    with pytest.raises(ValueError, match="end after it starts"):
+        timetable.update_lesson(changed_lesson)
+
+    # The old lesson must still be there
+    assert timetable.get_lessons() == [lesson]
+
+
+def test_remove_lesson(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+    timetable.add_lesson(create_lesson("event_1", day=1))
+    timetable.add_lesson(create_lesson("event_2", day=2))
+
+    timetable.remove_lesson("event_1")
+
+    assert timetable.get_lessons() == [create_lesson("event_2", day=2)]
+
+    with pytest.raises(ValueError, match="not found"):
+        timetable.remove_lesson("event_1")

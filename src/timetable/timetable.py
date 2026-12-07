@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from database import DB_PATH, get_lessons, save_lessons
+from database import DB_PATH, delete_lesson, get_lessons, save_lessons
 from models import WEEKDAYS, Lesson
 
 
@@ -33,6 +33,19 @@ class Timetable:
             raise ValueError("A lesson with this ID already exists.")
 
         save_lessons(self.user_id, [lesson], self.path)
+
+    def update_lesson(self, lesson: Lesson) -> None:
+        """Replace an existing lesson with the same ID."""
+        self._check_lesson(lesson)
+
+        if self._find_lesson(lesson.event_id) is None:
+            raise ValueError("Lesson not found.")
+
+        save_lessons(self.user_id, [lesson], self.path)
+
+    def remove_lesson(self, event_id: str) -> None:
+        """Remove a lesson from the timetable."""
+        delete_lesson(self.user_id, event_id, self.path)
 
     def _find_lesson(self, event_id: str) -> Lesson | None:
         """Return the lesson with the given ID or None if it does not exist."""

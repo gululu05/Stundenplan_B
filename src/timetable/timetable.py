@@ -1,5 +1,6 @@
 """Module containing the Timetable class."""
 
+from datetime import date
 from pathlib import Path
 
 from database import DB_PATH, delete_lesson, get_lessons, save_lessons
@@ -53,6 +54,14 @@ class Timetable:
             if lesson.event_id == event_id:
                 return lesson
         return None
+
+    def get_missed_lessons(self, day: date) -> list[Lesson]:
+        """Return all lessons on the given day, i.e. the lessons you would miss if you went skiing that day."""
+        missed_lessons = []
+        for lesson in self.get_lessons():
+            if lesson.start.date() == day:
+                missed_lessons.append(lesson)
+        return missed_lessons
 
     @staticmethod
     def _check_lesson(lesson: Lesson) -> None:

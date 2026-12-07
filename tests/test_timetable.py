@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -77,6 +77,48 @@ def test_get_lessons_on_weekday(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Unknown weekday"):
         timetable.get_lessons_on("Montag")
+
+
+def test_get_missed_lessons(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+    first_tuesday_lesson = create_lesson("event_1", day=1)
+    second_tuesday_lesson = create_lesson("event_2", day=1)
+    second_tuesday_lesson.start = datetime(2026, 12, 1, 10, 15, tzinfo=UTC)
+    second_tuesday_lesson.end = datetime(2026, 12, 1, 11, 45, tzinfo=UTC)
+    wednesday_lesson = create_lesson("event_3", day=2)
+    next_tuesday_lesson = create_lesson("event_4", day=8)
+
+    timetable.add_lesson(first_tuesday_lesson)
+    timetable.add_lesson(second_tuesday_lesson)
+    timetable.add_lesson(wednesday_lesson)
+    timetable.add_lesson(next_tuesday_lesson)
+
+    # Both lessons on Tuesday must be found, not only the first one
+    assert timetable.get_missed_lessons(date(2026, 12, 1)) == [
+        first_tuesday_lesson,
+        second_tuesday_lesson,
+    ]
+    assert timetable.get_missed_lessons(date(2026, 12, 2)) == [wednesday_lesson]
+    # Friday, no lessons on that day
+    assert timetable.get_missed_lessons(date(2026, 12, 4)) == []
+
+
+def test_get_missed_lessons_with_empty_timetable(tmp_path: Path) -> None:
+    timetable = create_timetable(tmp_path)
+
+    assert timetable.get_missed_lessons(date(2026, 12, 1)) == []
+
+
+def test_get_missed_lessons_for_upcoming_day(tmp_path: Path) -> None:
+    # The app is used to plan ahead (e.g. "should I go skiing tomorrow?"),
+    # so lessons that have not happened yet must also be returned.
+    timetable = create_timetable(tmp_path)
+    lesson = create_lesson()
+    lesson.start = datetime(2030, 1, 7, 8, 15, tzinfo=UTC)
+    lesson.end = datetime(2030, 1, 7, 9, 45, tzinfo=UTC)
+    timetable.add_lesson(lesson)
+
+    assert timetable.get_missed_lessons(date(2030, 1, 7)) == [lesson]
 
 
 def test_update_lesson(tmp_path: Path) -> None:

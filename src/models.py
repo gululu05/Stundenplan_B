@@ -1,7 +1,9 @@
 """Shared data models for StundenplanB."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time
+
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 @dataclass
@@ -16,6 +18,21 @@ class Lesson:
     is_exam: bool = False
     location: str = ""
     description: str = ""
+
+    @property
+    def weekday(self) -> str:
+        """Return the weekday of the lesson, for example "Monday"."""
+        return WEEKDAYS[self.start.weekday()]
+
+    @property
+    def start_time(self) -> time:
+        """Return only the start time of the lesson."""
+        return self.start.time()
+
+    @property
+    def end_time(self) -> time:
+        """Return only the end time of the lesson."""
+        return self.end.time()
 
 
 @dataclass

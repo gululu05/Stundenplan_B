@@ -175,6 +175,7 @@ The timetable module in `src/timetable/` lets a user manage their personal timet
 | `Timetable(user_id)` | – | Creates the timetable of a user. |
 | `get_lessons()` | `list[Lesson]` | Returns all lessons sorted by start time. |
 | `get_lessons_on(weekday)` | `list[Lesson]` | Returns all lessons on a weekday, for example `"Monday"`. |
+| `get_missed_lessons(day)` | `list[Lesson]` | Returns all lessons on the planned skiing day. Returns an empty list if there are no lessons. |
 | `add_lesson(lesson)` | `None` | Adds a new lesson. |
 | `update_lesson(lesson)` | `None` | Replaces the lesson with the same `event_id`. |
 | `remove_lesson(event_id)` | `None` | Removes a lesson. |
@@ -209,7 +210,7 @@ sequenceDiagram
 ### Usage Example
 
 ```python
-from datetime import datetime
+from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from models import Lesson
@@ -231,6 +232,7 @@ lesson.location = "Room 2.04"
 timetable.update_lesson(lesson)
 
 tuesday_lessons = timetable.get_lessons_on("Tuesday")
+missed_lessons = timetable.get_missed_lessons(date(2026, 12, 1))
 
 timetable.remove_lesson("example_1")
 ```

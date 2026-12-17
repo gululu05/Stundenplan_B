@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from src.location.geocoding_api import GeocodingAPI
+from location.geocoding_api import GeocodingAPI
 
 from .snow_data import SnowData
 

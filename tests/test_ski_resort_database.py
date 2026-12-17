@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from src.ski_resort_data.class_ski_resort import ClassSkiResort
-from src.ski_resort_data.class_ski_resort_database import ClassDatabaseSkiResort
+from ski_resort_data.class_ski_resort import ClassSkiResort
+from ski_resort_data.class_ski_resort_database import ClassDatabaseSkiResort
 
 
 def create_test_resort() -> ClassSkiResort:

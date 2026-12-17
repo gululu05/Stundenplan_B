@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 
 import requests
 
-from src.location.geocoding_api import GeocodingAPI
+from location.geocoding_api import GeocodingAPI
 
 from .weather_forecast import WeatherForecast
 

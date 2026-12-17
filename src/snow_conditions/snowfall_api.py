@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-from location.geocoding_api import GeocodingAPI
+from src.location.geocoding_api import GeocodingAPI
 
 from .snow_data import SnowData
 
@@ -28,9 +28,9 @@ class SnowfallAPI:
         self.geocoding_api = geocoding_api or GeocodingAPI()
         self.timeout = timeout
 
-    def get_snowfall(self, resort_name: str) -> SnowData | None:
+    def get_snowfall(self, resort_name: str, resort_country: str, resort_region: str) -> SnowData | None:
         """Retrieve snowfall measurements for a given ski resort."""
-        location = self.geocoding_api.get_coordinates(resort_name)
+        location = self.geocoding_api.get_coordinates(resort_name, resort_country, resort_region)
 
         if location is None:
             return None

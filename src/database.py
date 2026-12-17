@@ -5,7 +5,7 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
-from models import Lesson, SubjectPreferences
+from src.models import Lesson, SubjectPreferences
 
 DB_PATH = Path(__file__).resolve().parents[1] / "data" / "stundenplanb.db"
 

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from database import (
+from src.database import (
     connect_database,
     create_user,
     get_lessons,
@@ -14,7 +14,7 @@ from database import (
     save_lessons,
     update_subject_preferences,
 )
-from models import Lesson, SubjectPreferences
+from src.models import Lesson, SubjectPreferences
 
 
 def test_init_database(tmp_path: Path) -> None:

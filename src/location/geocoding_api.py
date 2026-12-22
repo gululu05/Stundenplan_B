@@ -5,13 +5,15 @@ from typing import ClassVar
 
 import requests
 
+from config import config
+
 logger = logging.getLogger(__name__)
 
 
 class GeocodingAPI:
     """Interact with the Open-Meteo Geocoding API."""
 
-    BASE_URL: ClassVar[str] = "https://geocoding-api.open-meteo.com/v1/search"
+    BASE_URL: ClassVar[str] = config.geocoding_api_url
 
     def __init__(self, timeout: float = 10) -> None:
         """Initialize the Geocoding API client."""

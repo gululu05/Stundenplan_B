@@ -27,7 +27,7 @@ class ResortOptional(TypedDict, total=False):
 
 
 class ClassDatabaseSkiResort:
-    """Handling of the skiresorts and the reading and writing from the CSV-dokcument."""
+    """Handling of the skiresorts, the reading and the writing from the CSV-dokcument."""
 
     def __init__(self) -> None:
         """Constructor."""

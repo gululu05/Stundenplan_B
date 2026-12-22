@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 
 import requests
 
+from config import config
 from location.geocoding_api import GeocodingAPI
 
 from .weather_forecast import WeatherForecast
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 class WeatherAPI:
     """Interact with the Open-Meteo weather API."""
 
-    BASE_URL: ClassVar[str] = "https://api.open-meteo.com/v1/forecast"
+    BASE_URL: ClassVar[str] = config.weather_api_url
 
     WEATHER_CODES: ClassVar[dict[int, str]] = {
         0: "Clear sky",

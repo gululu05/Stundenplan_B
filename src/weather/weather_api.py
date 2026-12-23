@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 
 import requests
 
+from config import config
 from location.geocoding_api import GeocodingAPI
 
 from .weather_forecast import WeatherForecast
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 class WeatherAPI:
     """Interact with the Open-Meteo weather API."""
 
-    BASE_URL: ClassVar[str] = "https://api.open-meteo.com/v1/forecast"
+    BASE_URL: ClassVar[str] = config.weather_api_url
 
     WEATHER_CODES: ClassVar[dict[int, str]] = {
         0: "Clear sky",
@@ -51,9 +52,11 @@ class WeatherAPI:
         self.geocoding_api = geocoding_api or GeocodingAPI()
         self.timeout = timeout
 
-    def get_tomorrows_forecast(self, resort_name: str) -> WeatherForecast | None:
+    def get_tomorrows_forecast(
+        self, resort_name: str, resort_country: str, resort_region: str
+    ) -> WeatherForecast | None:
         """Fetch the weather forecast for tomorrow for a given resort."""
-        location = self.geocoding_api.get_coordinates(resort_name)
+        location = self.geocoding_api.get_coordinates(resort_name, resort_country, resort_region)
 
         if location is None:
             return None
@@ -124,6 +127,6 @@ class WeatherAPI:
             logger.error("Weather API error: %s", error)
             return None
 
-    def get_coordinates(self, resort_name: str) -> dict[str, Any] | None:
+    def get_coordinates(self, resort_name: str, resort_country: str, resort_region: str) -> dict[str, Any] | None:
         """Retrieve coordinates for a given resort using the geocoding API."""
-        return self.geocoding_api.get_coordinates(resort_name)
+        return self.geocoding_api.get_coordinates(resort_name, resort_country, resort_region)

@@ -101,6 +101,22 @@ def save_lessons(
             )
 
 
+def delete_lesson(
+    user_id: int,
+    event_id: str,
+    path: Path = DB_PATH,
+) -> None:
+    """Delete a lesson of a user."""
+    with closing(connect_database(path)) as connection, connection:
+        cursor = connection.execute(
+            "DELETE FROM lessons WHERE user_id = ? AND event_id = ?",
+            (user_id, event_id),
+        )
+
+        if cursor.rowcount == 0:
+            raise ValueError("Lesson not found.")
+
+
 def connect_database(
     path: Path = DB_PATH,
 ) -> sqlite3.Connection:

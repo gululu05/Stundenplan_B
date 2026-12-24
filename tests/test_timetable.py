@@ -170,3 +170,16 @@ def test_remove_lesson(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="not found"):
         timetable.remove_lesson("event_1")
+
+
+def test_get_missed_lessons_uses_swiss_date(tmp_path: Path) -> None:
+    # 23:30 UTC on 1 December is 00:30 on 2 December in Switzerland,
+    # so the lesson belongs to 2 December.
+    timetable = create_timetable(tmp_path)
+    lesson = create_lesson()
+    lesson.start = datetime(2026, 12, 1, 23, 30, tzinfo=UTC)
+    lesson.end = datetime(2026, 12, 1, 23, 45, tzinfo=UTC)
+    timetable.add_lesson(lesson)
+
+    assert timetable.get_missed_lessons(date(2026, 12, 2)) == [lesson]
+    assert timetable.get_missed_lessons(date(2026, 12, 1)) == []

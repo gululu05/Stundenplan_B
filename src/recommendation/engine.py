@@ -3,6 +3,7 @@
 All scores use a scale from 0 to 10.
 """
 
+from models import Lesson, SubjectPreferences
 from snow_conditions import SnowConditionAnalyzer, SnowData
 from weather import WeatherForecast
 
@@ -66,3 +67,46 @@ def ski_conditions_score(snow_data: SnowData | None, forecast: WeatherForecast |
     snow_points = SNOW_RATING_POINTS.get(rating, 0.0)
 
     return max(weather_points, snow_points)
+
+
+# --- Academic cost ---------------------------------------------------------
+
+DEFAULT_IMPORTANCE = 3  # used when the user has not rated a subject
+RECORDED_FACTOR = 0.25  # lesson is recorded
+CATCH_UP_FACTOR = 0.5  # lesson can be made up in another way
+LESSON_UNIT_MINUTES = 105  # one double lesson
+FULL_DAY_COST = 20.0  # 4 double lessons x importance 5 -> academic cost 10
+
+
+def lesson_cost(lesson: Lesson, preferences: SubjectPreferences | None) -> float:
+    """Return the cost of missing a single lesson.
+
+    cost = importance x factor x (duration / LESSON_UNIT_MINUTES)
+    """
+    # Importance
+    importance = (
+        preferences.importance if preferences is not None and preferences.importance is not None else DEFAULT_IMPORTANCE
+    )
+
+    # Factor calculation
+    factor = 1.0
+    if preferences is not None and preferences.recorded:
+        factor *= RECORDED_FACTOR
+    if preferences is not None and preferences.can_catch_up:
+        factor *= CATCH_UP_FACTOR
+
+    # Duration calculation
+    time_dif = lesson.end - lesson.start
+    duration_minutes = time_dif.total_seconds() / 60
+
+    return importance * factor * (duration_minutes / LESSON_UNIT_MINUTES)
+
+
+def academic_cost(lessons: list[Lesson], preferences: list[SubjectPreferences]) -> float:
+    """Return the academic cost (0-10) of missing all given lessons."""
+    prefs_by_subject = {pref.subject_id: pref for pref in preferences}
+    total = 0.0
+    for lesson in lessons:
+        total += lesson_cost(lesson, prefs_by_subject.get(lesson.subject_id))
+
+    return min(10.0, total / FULL_DAY_COST * 10)

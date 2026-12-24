@@ -32,9 +32,10 @@ Based on this information, the app evaluates the snow conditions and academic co
 
 | Component | Technology |
 |---|---|
-| Programming Language | Python 3.14 (planned) |
+| Programming Language | Python 3.12 slim|
 | Package Management | pip / requirements.txt |
-| Weather API | TBD |
+| Weather API | Open-Meteo |
+| Configuration | Environment variables (.env) |
 | Containerization | Docker (set up) |
 | Version Control | Git & GitHub |
 | Development Environment | VS Code / Neovim |
@@ -72,6 +73,29 @@ The project is still under development. The following steps set up the Python de
    ```
 
    Required API keys will be added to `.env` later. The `.env` file must not be committed to the repository.
+
+### Application Configuration
+
+The application uses environment variables to centrally manage API endpoints and ski resort settings.
+The configuration is loaded from the .env file using python-dotenv.
+
+Environment Variables:
+
+| Variable | Required | Default Value | Description |
+|---|---|---|---|
+| WEATHER_API_URL | No | https://api.open-meteo.com/v1/forecast | URL of the Open-Meteo weather API |
+| GEOCODING_API_URL | No | https://geocoding-api.open-meteo.com/v1/search | URL of the Open-Meteo geocoding API |
+| SKI_RESORT_NAME | No | None | Optional default ski resort name
+
+All variables are optional. If no API URL is provided, the application uses the default Open-Meteo endpoints.
+The application does not require an API key for the currently used Open-Meteo endpoints.
+
+Configuration Files:
+1. .env: Contains local environment variables and must not be committed to Git.
+2. .env.example: Provides an example configuration for other developers.
+3. src/config.py: Loads and provides the central application configuration.
+
+To change the configuration, edit the corresponding values in the local .env file.
 
 ### Run the Application
 

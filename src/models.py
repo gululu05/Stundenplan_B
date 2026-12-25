@@ -1,6 +1,6 @@
 """Shared data models for StundenplanB."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, time
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -43,3 +43,17 @@ class SubjectPreferences:
     importance: int | None = None
     recorded: bool | None = None
     can_catch_up: bool | None = None
+
+
+@dataclass
+class Recommendation:
+    """Represent the result of the ski day recommendation engine.
+
+    All scores use a scale from 0 to 10.
+    """
+
+    score: float
+    label: str
+    ski_conditions_score: float
+    academic_cost: float
+    reasons: list[str] = field(default_factory=list)

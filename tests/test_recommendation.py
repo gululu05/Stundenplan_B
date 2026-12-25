@@ -1,7 +1,14 @@
 from datetime import UTC, datetime, timedelta
 
 from models import Lesson, SubjectPreferences
-from recommendation.engine import academic_cost, get_weather_group, lesson_cost, ski_conditions_score
+from recommendation.engine import (
+    academic_cost,
+    get_label,
+    get_weather_group,
+    lesson_cost,
+    recommend,
+    ski_conditions_score,
+)
 from snow_conditions import SnowData
 from weather import WeatherForecast
 
@@ -103,7 +110,7 @@ def test_weather_group_unknown_code() -> None:
 # --- lesson_cost / academic_cost ------------------------------------------
 
 
-def make_lesson(minutes: int = 105, subject_id: str = "software engineering") -> Lesson:
+def make_lesson(minutes: int = 105, subject_id: str = "software engineering", is_exam: bool = False) -> Lesson:
     """Build a lesson with the given duration."""
     start = datetime(2026, 12, 7, 8, 30, tzinfo=UTC)
     return Lesson(
@@ -112,6 +119,7 @@ def make_lesson(minutes: int = 105, subject_id: str = "software engineering") ->
         subject_name=subject_id.title(),
         start=start,
         end=start + timedelta(minutes=minutes),
+        is_exam=is_exam,
     )
 
 
@@ -182,3 +190,55 @@ def test_academic_cost_uses_preferences_per_subject() -> None:
     ]
 
     assert academic_cost(lessons, preferences) == 3.0
+
+
+# --- get_label / recommend ------------------------------------------------
+
+
+def test_label_thresholds() -> None:
+    assert get_label(10.0) == "Ab auf die Piste!"
+    assert get_label(8.0) == "Ab auf die Piste!"
+    assert get_label(7.9) == "Lohnt sich"
+    assert get_label(3.0) == "Grenzwertig"
+    assert get_label(0.0) == "Rentiert nicht, geh in die Vorlesung"
+
+
+def test_perfect_day_without_lessons() -> None:
+    result = recommend(make_snow(25), make_forecast(0), [], [])
+
+    assert result.score == 10.0
+    assert result.label == "Ab auf die Piste!"
+
+
+def test_perfect_day_with_full_timetable_is_borderline() -> None:
+    lessons = [make_lesson() for _ in range(4)]
+
+    result = recommend(make_snow(25), make_forecast(0), lessons, [make_prefs(5)])
+
+    assert result.score == 5.0
+    assert result.label == "Grenzwertig"
+    assert result.academic_cost == 10.0
+
+
+def test_exam_is_veto() -> None:
+    lessons = [make_lesson(is_exam=True)]
+
+    result = recommend(make_snow(25), make_forecast(0), lessons, [])
+
+    assert result.score == 0.0
+    assert result.label == "Rentiert nicht, geh in die Vorlesung"
+    assert result.ski_conditions_score == 10.0  # snow is still shown
+    assert any("Prüfung" in reason for reason in result.reasons)
+
+
+def test_thunderstorm_gives_no_recommendation() -> None:
+    result = recommend(make_snow(25), make_forecast(95), [], [])
+
+    assert result.score == 0.0
+    assert result.label == "Rentiert nicht, geh in die Vorlesung"
+
+
+def test_recommendation_includes_explanation() -> None:
+    result = recommend(make_snow(25), make_forecast(0), [], [])
+
+    assert len(result.reasons) >= 2

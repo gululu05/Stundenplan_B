@@ -3,7 +3,7 @@
 All scores use a scale from 0 to 10.
 """
 
-from models import Lesson, SubjectPreferences
+from models import Lesson, Recommendation, SubjectPreferences
 from snow_conditions import SnowConditionAnalyzer, SnowData
 from weather import WeatherForecast
 
@@ -110,3 +110,58 @@ def academic_cost(lessons: list[Lesson], preferences: list[SubjectPreferences]) 
         total += lesson_cost(lesson, prefs_by_subject.get(lesson.subject_id))
 
     return min(10.0, total / FULL_DAY_COST * 10)
+
+
+# --- Recommendation --------------------------------------------------------
+
+ACADEMIC_WEIGHT = 0.5  # k in: score = ski_conditions x (1 - k x academic_cost / 10)
+
+# Minimum score for each label, checked from top to bottom.
+RECOMMENDATION_LABELS: list[tuple[float, str]] = [
+    (8.0, "Ab auf die Piste!"),
+    (6.0, "Lohnt sich"),
+    (3.0, "Grenzwertig"),
+    (0.0, "Rentiert nicht, geh in die Vorlesung"),
+]
+
+
+def get_label(score: float) -> str:
+    """Return the label for a final score (0-10)."""
+    for minscore, label in RECOMMENDATION_LABELS:
+        if score >= minscore:
+            return label
+
+    return RECOMMENDATION_LABELS[-1][1]
+
+
+def recommend(
+    snow_data: SnowData | None,
+    forecast: WeatherForecast | None,
+    lessons: list[Lesson],
+    preferences: list[SubjectPreferences],
+) -> Recommendation:
+    """Return a recommendation whether skipping the given lessons for skiing is worth it."""
+    reasons: list[str] = []
+    # get Skicondition score
+    snow = ski_conditions_score(snow_data, forecast)
+    reasons.append(f"Skibedingungen: {snow:.1f}/10")
+    # get Academic cost
+    cost = academic_cost(lessons, preferences)
+    reasons.append(f"Uni-Kosten: {cost:.1f}/10")
+    # Calculation
+    score = snow * (1 - ACADEMIC_WEIGHT * cost / 10)
+    # Exam Veto
+    has_exam = any(lesson.is_exam for lesson in lessons)
+    if has_exam:
+        score = 0.0
+        reasons.append("Du hast eine Prüfung, Schwänzen ist keine Option.")
+    # get label
+    label = get_label(score)
+    # return
+    return Recommendation(
+        score=score,
+        label=label,
+        ski_conditions_score=snow,
+        academic_cost=cost,
+        reasons=reasons,
+    )

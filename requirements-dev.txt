@@ -1,4 +1,0 @@
-ruff>=0.17
-mypy
-pytest
-types-requests

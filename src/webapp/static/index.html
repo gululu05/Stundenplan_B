@@ -103,6 +103,14 @@
     .userbar select, .userbar input { width: auto; min-width: 170px; }
     .userbar span { color: var(--muted); font-size: .9rem; }
     .locked { opacity: .45; pointer-events: none; }
+    .import {
+      display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+      padding: 12px 14px; margin-bottom: 16px; border: 1px dashed var(--line); border-radius: 12px; background: #f8fafc;
+    }
+    .import p { margin: 0; flex: 1; min-width: 180px; font-size: .9rem; color: var(--muted); }
+    .import input[type=file] { display: none; }
+    .success { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #e6f6ee; color: #11643c; font-size: .9rem; }
+    .divider { text-align: center; color: var(--muted); font-size: .8rem; margin: 0 0 12px; }
   </style>
 </head>
 <body>
@@ -134,6 +142,13 @@
 
     <section class="card">
       <h2>Stundenplan</h2>
+      <div class="import">
+        <p>📅 FHGR-Stundenplan als Kalenderdatei (<b>.ics</b>) hochladen – alle Lektionen und Prüfungen auf einmal.</p>
+        <input type="file" id="calendar-file" accept=".ics,text/calendar">
+        <button type="button" id="calendar-btn">Kalender hochladen</button>
+      </div>
+      <div id="import-message"></div>
+      <p class="divider">oder einzeln eintragen</p>
       <form id="lesson-form" class="grid-form">
         <div>
           <label for="subject">Fach</label>
@@ -338,9 +353,14 @@
     // --- Timetable -----------------------------------------------------------
 
     async function loadLessons() {
-      const lessons = await api(userPath("/lessons"));
+      const today = new Date().toISOString().slice(0, 10);
+      const allLessons = await api(userPath("/lessons"));
+      const lessons = allLessons.filter((l) => l.day >= today).slice(0, 15);
+      const hidden = allLessons.filter((l) => l.day >= today).length - lessons.length;
       if (!lessons.length) {
-        $("lessons").innerHTML = '<p class="empty">Noch keine Lektionen eingetragen.</p>';
+        $("lessons").innerHTML = allLessons.length
+          ? '<p class="empty">Keine kommenden Lektionen.</p>'
+          : '<p class="empty">Noch keine Lektionen eingetragen.</p>';
         return;
       }
       $("lessons").innerHTML = `
@@ -353,7 +373,8 @@
               <td>${escapeHtml(l.subject_name)} ${l.is_exam ? '<span class="tag">Prüfung</span>' : ""}</td>
               <td style="text-align: right"><button class="ghost" data-delete="${escapeHtml(l.event_id)}" title="Löschen">✕</button></td>
             </tr>`).join("")}
-        </table>`;
+        </table>
+        ${hidden > 0 ? `<p class="hint">… und ${hidden} weitere kommende Lektionen.</p>` : ""}`;
     }
 
     async function addLesson(event) {
@@ -375,6 +396,31 @@
         await Promise.all([loadLessons(), loadSubjects()]);
       } catch (error) {
         $("lesson-error").innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function importCalendar() {
+      const file = $("calendar-file").files[0];
+      if (!file) return;
+      const button = $("calendar-btn");
+      button.disabled = true;
+      button.textContent = "Importiere …";
+      $("import-message").innerHTML = "";
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        const response = await fetch(userPath("/calendar"), { method: "POST", body: form });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(typeof body.detail === "string" ? body.detail : `Fehler ${response.status}`);
+        $("import-message").innerHTML =
+          `<div class="success">✓ ${body.imported} Lektionen importiert. Bewerte jetzt deine Fächer.</div>`;
+        await Promise.all([loadLessons(), loadSubjects()]);
+      } catch (error) {
+        $("import-message").innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Kalender hochladen";
+        $("calendar-file").value = "";
       }
     }
 
@@ -429,6 +475,8 @@
     $("day").value = tomorrow();
     $("recommend-btn").addEventListener("click", showRecommendation);
     $("lesson-form").addEventListener("submit", addLesson);
+    $("calendar-btn").addEventListener("click", () => $("calendar-file").click());
+    $("calendar-file").addEventListener("change", importCalendar);
     $("lessons").addEventListener("click", (event) => {
       const id = event.target.dataset.delete;
       if (id) deleteLesson(id);

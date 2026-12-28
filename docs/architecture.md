@@ -86,6 +86,8 @@ All database functions are implemented in `src/database.py`.
 |---|---|---|
 | `init_database()` | `None` | Initializes the database. |
 | `create_user(username)` | `int` | Creates a user and returns the user ID. |
+| `get_users()` | `dict[int, str]` | Returns all user IDs and usernames. |
+| `get_user_by_username(username)` | `int \| None` | Returns the user ID or None if the user does not exist. |
 | `save_lessons(user_id, lessons)` | `None` | Stores lessons and creates missing subjects and preferences. |
 | `get_lessons(user_id)` | `list[Lesson]` | Returns all stored lessons of a user. |
 | `delete_lesson(user_id, event_id)` | `None` | Deletes a lesson. Raises `ValueError` if it does not exist. |

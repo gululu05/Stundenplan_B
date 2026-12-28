@@ -426,7 +426,7 @@
 
     async function deleteLesson(eventId) {
       await api(userPath(`/lessons/${encodeURIComponent(eventId)}`), { method: "DELETE" });
-      await loadLessons();
+      await Promise.all([loadLessons(), loadSubjects()]);
     }
 
     // --- Subjects ------------------------------------------------------------

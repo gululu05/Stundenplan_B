@@ -91,8 +91,19 @@ def test_failing_apis_do_not_crash(tmp_path: Path) -> None:
 
     result = service.recommend_for_tomorrow(RESORT)
 
-    assert result.recommendation.score == 0.0
+    assert result.available is False
+    assert result.recommendation.label == "Keine Empfehlung möglich"
     assert len(result.warnings) == 2
+
+
+def test_one_failing_api_still_gives_recommendation(tmp_path: Path) -> None:
+    service = RecommendationService(tmp_path / "test.db", weather_api=BrokenAPI(), snowfall_api=FakeSnowAPI())
+
+    result = service.recommend_for_tomorrow(RESORT)
+
+    assert result.available is True
+    assert result.recommendation.score == 10.0  # 25 cm fresh snow is enough
+    assert len(result.warnings) == 1
 
 
 # --- Web API: complete workflow ---------------------------------------------

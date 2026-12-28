@@ -236,7 +236,9 @@
     }
 
     function renderRecommendation(r) {
-      const color = scoreColor(r.score);
+      const color = r.available ? scoreColor(r.score) : "var(--muted)";
+      const gaugeValue = r.available ? r.score : 0;
+      const gaugeText = r.available ? r.score.toFixed(1) : "–";
       const lessons = r.missed_lessons.length
         ? r.missed_lessons
             .map((l) => `${escapeHtml(l.subject_name)} (${l.start.slice(0, 5)}–${l.end.slice(0, 5)})${l.is_exam ? ' <span class="tag">Prüfung</span>' : ""}`)
@@ -245,8 +247,8 @@
 
       $("result").innerHTML = `
         <div class="verdict">
-          <div class="gauge" style="--value: ${r.score}; --color: ${color}">
-            <div><span>${r.score.toFixed(1)}<small>von 10</small></span></div>
+          <div class="gauge" style="--value: ${gaugeValue}; --color: ${color}">
+            <div><span>${gaugeText}<small>von 10</small></span></div>
           </div>
           <div>
             <p class="label" style="color: ${color}">${escapeHtml(r.label)}</p>

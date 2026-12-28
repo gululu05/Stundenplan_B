@@ -73,6 +73,7 @@ class RecommendationOut(BaseModel):
     snow_last_72h_cm: float | None
     missed_lessons: list[LessonOut]
     warnings: list[str]
+    available: bool
 
 
 def _to_lesson_out(lesson: Lesson) -> LessonOut:
@@ -106,6 +107,7 @@ def _to_recommendation_out(result: RecommendationResult) -> RecommendationOut:
         snow_last_72h_cm=snow.last_72_hours if snow else None,
         missed_lessons=[_to_lesson_out(lesson) for lesson in result.missed_lessons],
         warnings=result.warnings,
+        available=result.available,
     )
 
 

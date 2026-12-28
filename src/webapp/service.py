@@ -6,7 +6,7 @@ The service is the only place that knows all modules. The web layer only talks t
 import logging
 from collections.abc import Callable
 from contextlib import closing
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Protocol, TypeVar
@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 RESORT_CSV = Path(__file__).resolve().parents[1] / "ski_resort_data" / "data_ski_resort.csv"
 TIMEZONE = ZoneInfo("Europe/Zurich")
 DEFAULT_USERNAME = "default"
+NO_DATA_LABEL = "Keine Empfehlung möglich"
 
 T = TypeVar("T")
 
@@ -80,6 +81,7 @@ class RecommendationResult:
     snow: SnowData | None
     missed_lessons: list[Lesson]
     warnings: list[str] = field(default_factory=list)
+    available: bool = True
 
 
 def make_subject_id(subject_name: str) -> str:
@@ -200,15 +202,30 @@ class RecommendationService:
 
         lessons = self.timetable.get_missed_lessons(day)
         preferences = get_subject_preferences(self.user_id, self.db_path)
+        recommendation = recommend(snow, forecast, lessons, preferences)
+
+        # Without weather AND snow data the ski conditions are unknown, not bad.
+        # One missing source is fine: the engine uses the better of snow and weather.
+        available = forecast is not None or snow is not None
+        if not available:
+            recommendation = replace(
+                recommendation,
+                label=NO_DATA_LABEL,
+                reasons=[
+                    "Ohne Wetter- und Schneedaten kann der Skitag nicht bewertet werden.",
+                    *recommendation.reasons,
+                ],
+            )
 
         return RecommendationResult(
             resort_name=resort.resort_name,
             day=day,
-            recommendation=recommend(snow, forecast, lessons, preferences),
+            recommendation=recommendation,
             forecast=forecast,
             snow=snow,
             missed_lessons=lessons,
             warnings=warnings,
+            available=available,
         )
 
     @staticmethod

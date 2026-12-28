@@ -30,7 +30,9 @@ class Timetable:
         """Return all lessons on the given day, i.e. the lessons you would miss if you went skiing that day."""
         missed_lessons = []
         for lesson in self.get_lessons():
-            if lesson.start.date() == day:
+            # Use the local date, otherwise a lesson right after midnight
+            # (Swiss time) would be counted for the previous day in UTC.
+            if lesson.day == day:
                 missed_lessons.append(lesson)
         return missed_lessons
 

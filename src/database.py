@@ -195,6 +195,28 @@ def create_user(username: str, path: Path = DB_PATH) -> int:
         return user_id
 
 
+def get_users(path: Path = DB_PATH) -> dict[int, str]:
+    """Return user IDs and names."""
+    with closing(connect_database(path)) as connection:
+        rows = connection.execute("SELECT user_id, username FROM users ORDER BY username").fetchall()
+
+    return dict(rows)
+
+
+def get_user_by_username(username: str, path: Path = DB_PATH) -> int | None:
+    """Return the user ID or None if the user does not exist."""
+    with closing(connect_database(path)) as connection:
+        row = connection.execute(
+            "SELECT user_id FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return int(row[0])
+
+
 def get_subject_preferences(
     user_id: int,
     path: Path = DB_PATH,

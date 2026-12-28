@@ -5,7 +5,6 @@ The service is the only place that knows all modules. The web layer only talks t
 
 import logging
 from collections.abc import Callable
-from contextlib import closing
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
@@ -15,10 +14,11 @@ from zoneinfo import ZoneInfo
 
 from database import (
     DB_PATH,
-    connect_database,
     create_user,
     get_subject_preferences,
     get_subjects,
+    get_user_by_username,
+    get_users,
     init_database,
     update_subject_preferences,
 )
@@ -33,7 +33,6 @@ logger = logging.getLogger(__name__)
 
 RESORT_CSV = Path(__file__).resolve().parents[1] / "ski_resort_data" / "data_ski_resort.csv"
 TIMEZONE = ZoneInfo("Europe/Zurich")
-DEFAULT_USERNAME = "default"
 NO_DATA_LABEL = "Keine Empfehlung möglich"
 
 T = TypeVar("T")
@@ -59,6 +58,18 @@ class SnowSource(Protocol):
 
 class UnknownResortError(ValueError):
     """Raised when a ski resort is not in the resort list."""
+
+
+class UnknownUserError(ValueError):
+    """Raised when a user does not exist."""
+
+
+@dataclass
+class User:
+    """A user of the application."""
+
+    user_id: int
+    username: str
 
 
 @dataclass
@@ -89,17 +100,6 @@ def make_subject_id(subject_name: str) -> str:
     return " ".join(subject_name.split()).casefold()
 
 
-def get_or_create_user(username: str, path: Path = DB_PATH) -> int:
-    """Return the ID of a user and create the user if it does not exist yet."""
-    with closing(connect_database(path)) as connection:
-        row = connection.execute("SELECT user_id FROM users WHERE username = ?", (username,)).fetchone()
-
-    if row is not None:
-        return int(row[0])
-
-    return create_user(username, path)
-
-
 class RecommendationService:
     """Combine ski resorts, weather, snow, timetable and the recommendation engine."""
 
@@ -113,14 +113,37 @@ class RecommendationService:
         """Prepare the database, the resort list and the API clients."""
         self.db_path = db_path
         init_database(db_path)
-        self.user_id = get_or_create_user(DEFAULT_USERNAME, db_path)
-        self.timetable = Timetable(self.user_id, db_path)
 
         self.resorts = ClassDatabaseSkiResort()
         self.resorts.load_from_csv(str(resort_csv))
 
         self.weather_api: WeatherSource = weather_api or WeatherAPI()
         self.snowfall_api: SnowSource = snowfall_api or SnowfallAPI()
+
+    # --- Users ----------------------------------------------------------------
+
+    def get_users(self) -> list[User]:
+        """Return all users sorted by name."""
+        return [User(user_id, name) for user_id, name in get_users(self.db_path).items()]
+
+    def create_user(self, username: str) -> User:
+        """Create a new user and return it."""
+        name = username.strip()
+
+        if not name:
+            raise ValueError("Der Benutzername darf nicht leer sein.")
+
+        if get_user_by_username(name, self.db_path) is not None:
+            raise ValueError(f"Den Benutzer «{name}» gibt es schon.")
+
+        return User(create_user(name, self.db_path), name)
+
+    def _timetable(self, user_id: int) -> Timetable:
+        """Return the timetable of a user and check that the user exists."""
+        if user_id not in get_users(self.db_path):
+            raise UnknownUserError(f"Unbekannter Benutzer: {user_id}")
+
+        return Timetable(user_id, self.db_path)
 
     # --- Ski resorts ---------------------------------------------------------
 
@@ -138,11 +161,13 @@ class RecommendationService:
 
     # --- Timetable -----------------------------------------------------------
 
-    def get_lessons(self) -> list[Lesson]:
+    def get_lessons(self, user_id: int) -> list[Lesson]:
         """Return all lessons of the user sorted by start time."""
-        return self.timetable.get_lessons()
+        return self._timetable(user_id).get_lessons()
 
-    def add_lesson(self, subject_name: str, day: date, start: time, end: time, is_exam: bool = False) -> Lesson:
+    def add_lesson(  # noqa: PLR0913
+        self, user_id: int, *, subject_name: str, day: date, start: time, end: time, is_exam: bool = False
+    ) -> Lesson:
         """Add a lesson to the timetable and return it."""
         lesson = Lesson(
             event_id=uuid4().hex,
@@ -152,19 +177,20 @@ class RecommendationService:
             end=datetime.combine(day, end, tzinfo=TIMEZONE),
             is_exam=is_exam,
         )
-        self.timetable.add_lesson(lesson)
+        self._timetable(user_id).add_lesson(lesson)
         return lesson
 
-    def remove_lesson(self, event_id: str) -> None:
+    def remove_lesson(self, user_id: int, event_id: str) -> None:
         """Remove a lesson from the timetable."""
-        self.timetable.remove_lesson(event_id)
+        self._timetable(user_id).remove_lesson(event_id)
 
     # --- Subject preferences -------------------------------------------------
 
-    def get_subjects(self) -> list[SubjectOverview]:
+    def get_subjects(self, user_id: int) -> list[SubjectOverview]:
         """Return all subjects of the user with their preferences."""
-        names = get_subjects(self.user_id, self.db_path)
-        preferences = {pref.subject_id: pref for pref in get_subject_preferences(self.user_id, self.db_path)}
+        self._timetable(user_id)  # checks that the user exists
+        names = get_subjects(user_id, self.db_path)
+        preferences = {pref.subject_id: pref for pref in get_subject_preferences(user_id, self.db_path)}
 
         return [
             SubjectOverview(
@@ -175,14 +201,16 @@ class RecommendationService:
             for subject_id, name in names.items()
         ]
 
-    def update_preferences(self, preferences: SubjectPreferences) -> None:
+    def update_preferences(self, user_id: int, preferences: SubjectPreferences) -> None:
         """Store the preferences of a subject."""
-        update_subject_preferences(self.user_id, preferences, self.db_path)
+        self._timetable(user_id)  # checks that the user exists
+        update_subject_preferences(user_id, preferences, self.db_path)
 
     # --- Recommendation ------------------------------------------------------
 
-    def recommend_for_tomorrow(self, resort_name: str) -> RecommendationResult:
+    def recommend_for_tomorrow(self, user_id: int, resort_name: str) -> RecommendationResult:
         """Calculate whether skipping tomorrow's lessons for skiing at the given resort is worth it."""
+        timetable = self._timetable(user_id)
         resort = self._get_resort(resort_name)
         day = datetime.now(TIMEZONE).date() + timedelta(days=1)
         warnings: list[str] = []
@@ -200,8 +228,8 @@ class RecommendationService:
         if snow is None:
             warnings.append("Schneedaten sind gerade nicht verfügbar.")
 
-        lessons = self.timetable.get_missed_lessons(day)
-        preferences = get_subject_preferences(self.user_id, self.db_path)
+        lessons = timetable.get_missed_lessons(day)
+        preferences = get_subject_preferences(user_id, self.db_path)
         recommendation = recommend(snow, forecast, lessons, preferences)
 
         # Without weather AND snow data the ski conditions are unknown, not bad.

@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from snow_conditions import SnowData
 from weather import WeatherForecast
 from webapp.api import create_app
-from webapp.service import TIMEZONE, RecommendationService, get_or_create_user
+from webapp.service import TIMEZONE, RecommendationService, UnknownUserError
 
 RESORT = "Arosa Lenzerheide"
 
@@ -52,35 +52,70 @@ def service(tmp_path: Path) -> RecommendationService:
 
 
 @pytest.fixture
+def user_id(service: RecommendationService) -> int:
+    return service.create_user("Flurin").user_id
+
+
+@pytest.fixture
 def client(service: RecommendationService) -> TestClient:
     return TestClient(create_app(service))
+
+
+@pytest.fixture
+def base(client: TestClient) -> str:
+    """URL prefix of a freshly created user."""
+    user = client.post("/api/users", json={"username": "Flurin"}).json()
+    return f"/api/users/{user['user_id']}"
 
 
 # --- Service ----------------------------------------------------------------
 
 
-def test_get_or_create_user_returns_same_id(tmp_path: Path) -> None:
-    service = RecommendationService(tmp_path / "test.db", weather_api=FakeWeatherAPI(), snowfall_api=FakeSnowAPI())
+def test_create_and_list_users(service: RecommendationService) -> None:
+    service.create_user("Flurin")
+    service.create_user("Anna")
 
-    assert get_or_create_user("default", tmp_path / "test.db") == service.user_id
+    assert [user.username for user in service.get_users()] == ["Anna", "Flurin"]
+
+
+def test_duplicate_user_is_rejected(service: RecommendationService) -> None:
+    service.create_user("Flurin")
+
+    with pytest.raises(ValueError, match="gibt es schon"):
+        service.create_user("Flurin")
+
+
+def test_unknown_user_is_rejected(service: RecommendationService) -> None:
+    with pytest.raises(UnknownUserError):
+        service.get_lessons(999)
+
+
+def test_users_have_separate_timetables(service: RecommendationService) -> None:
+    day = datetime.now(TIMEZONE).date() + timedelta(days=1)
+    flurin = service.create_user("Flurin").user_id
+    anna = service.create_user("Anna").user_id
+    service.add_lesson(flurin, subject_name="Mathematik", day=day, start=time(8, 30), end=time(10, 15))
+
+    assert len(service.get_lessons(flurin)) == 1
+    assert service.get_lessons(anna) == []
 
 
 def test_resorts_are_loaded_from_csv(service: RecommendationService) -> None:
     assert RESORT in service.get_resort_names()
 
 
-def test_perfect_day_without_lessons(service: RecommendationService) -> None:
-    result = service.recommend_for_tomorrow(RESORT)
+def test_perfect_day_without_lessons(service: RecommendationService, user_id: int) -> None:
+    result = service.recommend_for_tomorrow(user_id, RESORT)
 
     assert result.recommendation.score == 10.0
     assert result.warnings == []
 
 
-def test_lessons_tomorrow_reduce_the_score(service: RecommendationService) -> None:
+def test_lessons_tomorrow_reduce_the_score(service: RecommendationService, user_id: int) -> None:
     day = datetime.now(TIMEZONE).date() + timedelta(days=1)
-    service.add_lesson("Software Engineering", day, time(8, 30), time(10, 15))
+    service.add_lesson(user_id, subject_name="Software Engineering", day=day, start=time(8, 30), end=time(10, 15))
 
-    result = service.recommend_for_tomorrow(RESORT)
+    result = service.recommend_for_tomorrow(user_id, RESORT)
 
     assert len(result.missed_lessons) == 1
     assert result.recommendation.score < 10.0
@@ -88,8 +123,9 @@ def test_lessons_tomorrow_reduce_the_score(service: RecommendationService) -> No
 
 def test_failing_apis_do_not_crash(tmp_path: Path) -> None:
     service = RecommendationService(tmp_path / "test.db", weather_api=BrokenAPI(), snowfall_api=BrokenAPI())
+    user_id = service.create_user("Flurin").user_id
 
-    result = service.recommend_for_tomorrow(RESORT)
+    result = service.recommend_for_tomorrow(user_id, RESORT)
 
     assert result.available is False
     assert result.recommendation.label == "Keine Empfehlung möglich"
@@ -98,8 +134,9 @@ def test_failing_apis_do_not_crash(tmp_path: Path) -> None:
 
 def test_one_failing_api_still_gives_recommendation(tmp_path: Path) -> None:
     service = RecommendationService(tmp_path / "test.db", weather_api=BrokenAPI(), snowfall_api=FakeSnowAPI())
+    user_id = service.create_user("Flurin").user_id
 
-    result = service.recommend_for_tomorrow(RESORT)
+    result = service.recommend_for_tomorrow(user_id, RESORT)
 
     assert result.available is True
     assert result.recommendation.score == 10.0  # 25 cm fresh snow is enough
@@ -116,60 +153,81 @@ def test_index_page_is_served(client: TestClient) -> None:
     assert "Stundenplan B" in response.text
 
 
-def test_complete_workflow(client: TestClient) -> None:
+def test_complete_workflow(client: TestClient, base: str) -> None:
     # 1. Add a lesson for tomorrow
     response = client.post(
-        "/api/lessons",
+        f"{base}/lessons",
         json={"subject_name": "Mathematik", "day": tomorrow(), "start": "08:30", "end": "12:00"},
     )
     assert response.status_code == 201
 
     # 2. The subject appears and can be rated
-    subjects = client.get("/api/subjects").json()
+    subjects = client.get(f"{base}/subjects").json()
     assert [s["subject_name"] for s in subjects] == ["Mathematik"]
 
     response = client.put(
-        f"/api/subjects/{subjects[0]['subject_id']}",
+        f"{base}/subjects/{subjects[0]['subject_id']}",
         json={"importance": 5, "recorded": False, "can_catch_up": False},
     )
     assert response.status_code == 204
 
     # 3. Get a recommendation: 2 double lessons x importance 5 = cost 5 -> 10 x (1 - 0.5 x 0.5) = 7.5
-    data = client.get("/api/recommendation", params={"resort": RESORT}).json()
+    data = client.get(f"{base}/recommendation", params={"resort": RESORT}).json()
     assert data["score"] == 7.5
     assert data["label"] == "Lohnt sich"
     assert data["reasons"]
     assert data["missed_lessons"][0]["subject_name"] == "Mathematik"
 
 
-def test_unknown_resort_returns_404(client: TestClient) -> None:
-    response = client.get("/api/recommendation", params={"resort": "Atlantis"})
+def test_unknown_resort_returns_404(client: TestClient, base: str) -> None:
+    response = client.get(f"{base}/recommendation", params={"resort": "Atlantis"})
 
     assert response.status_code == 404
 
 
-def test_invalid_lesson_returns_400(client: TestClient) -> None:
+def test_invalid_lesson_returns_400(client: TestClient, base: str) -> None:
     response = client.post(
-        "/api/lessons",
+        f"{base}/lessons",
         json={"subject_name": "Physik", "day": tomorrow(), "start": "12:00", "end": "10:00"},
     )
 
     assert response.status_code == 400
 
 
-def test_invalid_importance_is_rejected(client: TestClient) -> None:
-    response = client.put("/api/subjects/physik", json={"importance": 9})
+def test_invalid_importance_is_rejected(client: TestClient, base: str) -> None:
+    response = client.put(f"{base}/subjects/physik", json={"importance": 9})
 
     assert response.status_code == 422
 
 
-def test_lesson_can_be_deleted(client: TestClient) -> None:
+def test_lesson_can_be_deleted(client: TestClient, base: str) -> None:
     lesson = client.post(
-        "/api/lessons",
+        f"{base}/lessons",
         json={"subject_name": "Physik", "day": tomorrow(), "start": "08:30", "end": "10:15"},
     ).json()
 
-    response = client.delete(f"/api/lessons/{lesson['event_id']}")
+    response = client.delete(f"{base}/lessons/{lesson['event_id']}")
 
     assert response.status_code == 204
-    assert client.get("/api/lessons").json() == []
+    assert client.get(f"{base}/lessons").json() == []
+
+
+def test_create_user_via_api(client: TestClient) -> None:
+    response = client.post("/api/users", json={"username": "Anna"})
+
+    assert response.status_code == 201
+    assert [user["username"] for user in client.get("/api/users").json()] == ["Anna"]
+
+
+def test_duplicate_user_via_api_returns_400(client: TestClient) -> None:
+    client.post("/api/users", json={"username": "Anna"})
+
+    response = client.post("/api/users", json={"username": "Anna"})
+
+    assert response.status_code == 400
+
+
+def test_unknown_user_returns_404(client: TestClient) -> None:
+    response = client.get("/api/users/999/lessons")
+
+    assert response.status_code == 404

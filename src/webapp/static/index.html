@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stundenplan B – Schwänzen oder Skifahren?</title>
+  <style>
+    :root {
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --ink: #14213d;
+      --muted: #5c6b80;
+      --line: #dbe3ec;
+      --accent: #1f6feb;
+      --good: #1a9b5b;
+      --ok: #7cb342;
+      --mid: #e0a100;
+      --bad: #d64545;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #dbe9f7 0%, var(--bg) 320px);
+      color: var(--ink);
+    }
+    header { padding: 32px 20px 12px; text-align: center; }
+    header h1 { margin: 0; font-size: 2rem; letter-spacing: -0.02em; }
+    header p { margin: 6px 0 0; color: var(--muted); }
+    main {
+      max-width: 1100px; margin: 0 auto; padding: 16px 20px 48px;
+      display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px;
+    }
+    @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border-radius: 16px; padding: 22px;
+      box-shadow: 0 1px 2px rgba(20, 33, 61, .06), 0 8px 24px rgba(20, 33, 61, .06);
+    }
+    .card h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    .span-rows { grid-row: span 2; }
+    label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, button { font: inherit; }
+    input[type=text], input[type=date], input[type=time], select {
+      width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+    }
+    button {
+      border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
+      background: var(--accent); color: #fff; font-weight: 600;
+    }
+    button:disabled { opacity: .6; cursor: wait; }
+    button.ghost { background: transparent; color: var(--muted); padding: 4px 8px; font-weight: 400; }
+    button.ghost:hover { color: var(--bad); }
+    .row { display: flex; gap: 10px; align-items: end; }
+    .row > * { flex: 1; }
+    .row > .shrink { flex: 0 0 auto; }
+    .grid-form { display: grid; grid-template-columns: 2fr 1.3fr 1fr 1fr; gap: 10px; align-items: end; }
+    .checkline { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+    .checkline label { margin: 0; color: var(--ink); font-size: .95rem; }
+
+    /* Result */
+    #result { margin-top: 20px; }
+    .verdict { display: flex; gap: 20px; align-items: center; }
+    .gauge {
+      --value: 0; --color: var(--muted);
+      width: 120px; height: 120px; border-radius: 50%; flex: 0 0 auto;
+      background: conic-gradient(var(--color) calc(var(--value) * 36deg), #e8edf3 0);
+      display: grid; place-items: center;
+    }
+    .gauge div {
+      width: 92px; height: 92px; border-radius: 50%; background: #fff;
+      display: grid; place-items: center; font-size: 1.8rem; font-weight: 700;
+    }
+    .gauge small { display: block; font-size: .7rem; color: var(--muted); font-weight: 400; text-align: center; }
+    .label { font-size: 1.5rem; font-weight: 700; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0; }
+    .bars { margin-top: 18px; display: grid; gap: 10px; }
+    .bar-head { display: flex; justify-content: space-between; font-size: .9rem; margin-bottom: 4px; }
+    .bar { height: 10px; border-radius: 99px; background: #e8edf3; overflow: hidden; }
+    .bar span { display: block; height: 100%; border-radius: 99px; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 18px; }
+    .fact { background: #f5f8fb; border-radius: 12px; padding: 10px 12px; }
+    .fact b { display: block; font-size: 1.05rem; }
+    .fact span { font-size: .8rem; color: var(--muted); }
+    ul.reasons { margin: 16px 0 0; padding-left: 20px; }
+    ul.reasons li { margin: 4px 0; }
+    .warning { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fff6e0; color: #7a5600; font-size: .9rem; }
+    .error { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fde8e8; color: #8a1f1f; font-size: .9rem; }
+
+    /* Lists */
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th { text-align: left; color: var(--muted); font-weight: 500; font-size: .8rem; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+    td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
+    td select { width: auto; padding: 5px 8px; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; background: #fde8e8; color: var(--bad); font-size: .75rem; font-weight: 600; }
+    .empty { color: var(--muted); font-size: .92rem; margin: 8px 0 0; }
+    .hint { color: var(--muted); font-size: .82rem; margin: 10px 0 0; }
+    .saved { color: var(--good); font-size: .8rem; margin-left: 6px; opacity: 0; transition: opacity .3s; }
+    .saved.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎿 Stundenplan B</h1>
+    <p>Lohnt es sich, morgen die Vorlesung für einen Skitag sausen zu lassen?</p>
+  </header>
+
+  <main>
+    <section class="card span-rows">
+      <h2>Empfehlung für morgen</h2>
+      <div class="row">
+        <div>
+          <label for="resort">Skigebiet</label>
+          <select id="resort"><option>Lade Skigebiete …</option></select>
+        </div>
+        <button id="recommend-btn" class="shrink">Berechnen</button>
+      </div>
+      <div id="result"></div>
+    </section>
+
+    <section class="card">
+      <h2>Stundenplan</h2>
+      <form id="lesson-form" class="grid-form">
+        <div>
+          <label for="subject">Fach</label>
+          <input type="text" id="subject" placeholder="z. B. Software Engineering" required>
+        </div>
+        <div>
+          <label for="day">Datum</label>
+          <input type="date" id="day" required>
+        </div>
+        <div>
+          <label for="start">Von</label>
+          <input type="time" id="start" value="08:30" required>
+        </div>
+        <div>
+          <label for="end">Bis</label>
+          <input type="time" id="end" value="10:15" required>
+        </div>
+      </form>
+      <div class="row" style="margin-top: 10px; align-items: center;">
+        <div class="checkline" style="margin: 0;">
+          <input type="checkbox" id="is-exam"><label for="is-exam">Prüfung</label>
+        </div>
+        <button form="lesson-form" type="submit" class="shrink">Lektion hinzufügen</button>
+      </div>
+      <div id="lesson-error"></div>
+      <div id="lessons"></div>
+    </section>
+
+    <section class="card">
+      <h2>Fächer bewerten</h2>
+      <div id="subjects"></div>
+      <p class="hint">Wichtigkeit 1–5 (leer = 3). Aufgezeichnete oder nachholbare Lektionen kosten weniger.</p>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      if (!response.ok) {
+        let detail = `Fehler ${response.status}`;
+        try {
+          const body = await response.json();
+          if (typeof body.detail === "string") detail = body.detail;
+          else if (Array.isArray(body.detail)) detail = "Bitte Eingaben prüfen.";
+        } catch (_) { /* no JSON body */ }
+        throw new Error(detail);
+      }
+      return response.status === 204 ? null : response.json();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text ?? "";
+      return div.innerHTML;
+    }
+
+    function tomorrow() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return d.toISOString().slice(0, 10);
+    }
+
+    function formatDay(iso) {
+      return new Date(iso + "T12:00:00").toLocaleDateString("de-CH", { weekday: "short", day: "2-digit", month: "2-digit" });
+    }
+
+    function scoreColor(score) {
+      if (score >= 8) return "var(--good)";
+      if (score >= 6) return "var(--ok)";
+      if (score >= 3) return "var(--mid)";
+      return "var(--bad)";
+    }
+
+    const fmt = (value, unit) => (value === null || value === undefined ? "–" : `${Math.round(value * 10) / 10}${unit}`);
+
+    // --- Ski resorts ---------------------------------------------------------
+
+    async function loadResorts() {
+      const resorts = await api("/api/resorts");
+      const saved = localStorageGet("resort");
+      $("resort").innerHTML = resorts
+        .map((name) => `<option ${name === saved ? "selected" : ""}>${escapeHtml(name)}</option>`)
+        .join("");
+    }
+
+    function localStorageGet(key) {
+      try { return localStorage.getItem(key); } catch (_) { return null; }
+    }
+    function localStorageSet(key, value) {
+      try { localStorage.setItem(key, value); } catch (_) { /* ignore */ }
+    }
+
+    // --- Recommendation ------------------------------------------------------
+
+    async function showRecommendation() {
+      const resort = $("resort").value;
+      localStorageSet("resort", resort);
+      const button = $("recommend-btn");
+      button.disabled = true;
+      button.textContent = "Rechne …";
+      try {
+        const r = await api(`/api/recommendation?resort=${encodeURIComponent(resort)}`);
+        renderRecommendation(r);
+      } catch (error) {
+        $("result").innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Berechnen";
+      }
+    }
+
+    function renderRecommendation(r) {
+      const color = scoreColor(r.score);
+      const lessons = r.missed_lessons.length
+        ? r.missed_lessons
+            .map((l) => `${escapeHtml(l.subject_name)} (${l.start.slice(0, 5)}–${l.end.slice(0, 5)})${l.is_exam ? ' <span class="tag">Prüfung</span>' : ""}`)
+            .join("<br>")
+        : "Keine Lektionen 🎉";
+
+      $("result").innerHTML = `
+        <div class="verdict">
+          <div class="gauge" style="--value: ${r.score}; --color: ${color}">
+            <div><span>${r.score.toFixed(1)}<small>von 10</small></span></div>
+          </div>
+          <div>
+            <p class="label" style="color: ${color}">${escapeHtml(r.label)}</p>
+            <p class="sub">${escapeHtml(r.resort_name)} · ${formatDay(r.day)}</p>
+          </div>
+        </div>
+
+        <div class="bars">
+          <div>
+            <div class="bar-head"><span>⛷️ Skibedingungen</span><b>${r.ski_conditions_score.toFixed(1)} / 10</b></div>
+            <div class="bar"><span style="width: ${r.ski_conditions_score * 10}%; background: var(--accent)"></span></div>
+          </div>
+          <div>
+            <div class="bar-head"><span>📚 Uni-Kosten</span><b>${r.academic_cost.toFixed(1)} / 10</b></div>
+            <div class="bar"><span style="width: ${r.academic_cost * 10}%; background: var(--bad)"></span></div>
+          </div>
+        </div>
+
+        <div class="facts">
+          <div class="fact"><span>Wetter</span><b>${escapeHtml(r.weather ?? "–")}</b></div>
+          <div class="fact"><span>Temperatur</span><b>${fmt(r.min_temperature, "°")} / ${fmt(r.max_temperature, "°")}</b></div>
+          <div class="fact"><span>Neuschnee 24 h / 72 h</span><b>${fmt(r.snow_last_24h_cm, "")} / ${fmt(r.snow_last_72h_cm, " cm")}</b></div>
+        </div>
+
+        <ul class="reasons">${r.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>
+        <p class="hint"><b>Verpasste Lektionen:</b><br>${lessons}</p>
+        ${r.warnings.map((w) => `<div class="warning">⚠️ ${escapeHtml(w)}</div>`).join("")}
+      `;
+    }
+
+    // --- Timetable -----------------------------------------------------------
+
+    async function loadLessons() {
+      const lessons = await api("/api/lessons");
+      if (!lessons.length) {
+        $("lessons").innerHTML = '<p class="empty">Noch keine Lektionen eingetragen.</p>';
+        return;
+      }
+      $("lessons").innerHTML = `
+        <table style="margin-top: 14px">
+          <tr><th>Datum</th><th>Zeit</th><th>Fach</th><th></th></tr>
+          ${lessons.map((l) => `
+            <tr>
+              <td>${formatDay(l.day)}</td>
+              <td>${l.start.slice(0, 5)}–${l.end.slice(0, 5)}</td>
+              <td>${escapeHtml(l.subject_name)} ${l.is_exam ? '<span class="tag">Prüfung</span>' : ""}</td>
+              <td style="text-align: right"><button class="ghost" data-delete="${escapeHtml(l.event_id)}" title="Löschen">✕</button></td>
+            </tr>`).join("")}
+        </table>`;
+    }
+
+    async function addLesson(event) {
+      event.preventDefault();
+      $("lesson-error").innerHTML = "";
+      try {
+        await api("/api/lessons", {
+          method: "POST",
+          body: JSON.stringify({
+            subject_name: $("subject").value,
+            day: $("day").value,
+            start: $("start").value,
+            end: $("end").value,
+            is_exam: $("is-exam").checked,
+          }),
+        });
+        $("subject").value = "";
+        $("is-exam").checked = false;
+        await Promise.all([loadLessons(), loadSubjects()]);
+      } catch (error) {
+        $("lesson-error").innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function deleteLesson(eventId) {
+      await api(`/api/lessons/${encodeURIComponent(eventId)}`, { method: "DELETE" });
+      await loadLessons();
+    }
+
+    // --- Subjects ------------------------------------------------------------
+
+    async function loadSubjects() {
+      const subjects = await api("/api/subjects");
+      if (!subjects.length) {
+        $("subjects").innerHTML = '<p class="empty">Fächer erscheinen hier, sobald du Lektionen einträgst.</p>';
+        return;
+      }
+      const options = (value) =>
+        ['<option value="">–</option>']
+          .concat([1, 2, 3, 4, 5].map((n) => `<option value="${n}" ${value === n ? "selected" : ""}>${n}</option>`))
+          .join("");
+
+      $("subjects").innerHTML = `
+        <table>
+          <tr><th>Fach</th><th>Wichtigkeit</th><th>Aufgezeichnet</th><th>Nachholbar</th></tr>
+          ${subjects.map((s) => `
+            <tr data-subject="${escapeHtml(s.subject_id)}">
+              <td>${escapeHtml(s.subject_name)}<span class="saved">✓ gespeichert</span></td>
+              <td><select data-field="importance">${options(s.importance)}</select></td>
+              <td><input type="checkbox" data-field="recorded" ${s.recorded ? "checked" : ""}></td>
+              <td><input type="checkbox" data-field="can_catch_up" ${s.can_catch_up ? "checked" : ""}></td>
+            </tr>`).join("")}
+        </table>`;
+    }
+
+    async function saveSubject(row) {
+      const importance = row.querySelector('[data-field="importance"]').value;
+      await api(`/api/subjects/${encodeURIComponent(row.dataset.subject)}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          importance: importance ? Number(importance) : null,
+          recorded: row.querySelector('[data-field="recorded"]').checked,
+          can_catch_up: row.querySelector('[data-field="can_catch_up"]').checked,
+        }),
+      });
+      const badge = row.querySelector(".saved");
+      badge.classList.add("show");
+      setTimeout(() => badge.classList.remove("show"), 1200);
+    }
+
+    // --- Wiring --------------------------------------------------------------
+
+    $("day").value = tomorrow();
+    $("recommend-btn").addEventListener("click", showRecommendation);
+    $("lesson-form").addEventListener("submit", addLesson);
+    $("lessons").addEventListener("click", (event) => {
+      const id = event.target.dataset.delete;
+      if (id) deleteLesson(id);
+    });
+    $("subjects").addEventListener("change", (event) => {
+      const row = event.target.closest("tr[data-subject]");
+      if (row) saveSubject(row).catch((error) => alert(error.message));
+    });
+
+    loadResorts().catch((error) => {
+      $("result").innerHTML = `<div class="error">Skigebiete konnten nicht geladen werden: ${escapeHtml(error.message)}</div>`;
+    });
+    loadLessons().catch(() => {});
+    loadSubjects().catch(() => {});
+  </script>
+</body>
+</html>

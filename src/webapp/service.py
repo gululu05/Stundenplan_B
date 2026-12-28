@@ -4,6 +4,7 @@ The service is the only place that knows all modules. The web layer only talks t
 """
 
 import logging
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
@@ -12,6 +13,7 @@ from typing import Protocol, TypeVar
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from calendar_import import read_calendar
 from database import (
     DB_PATH,
     create_user,
@@ -20,6 +22,7 @@ from database import (
     get_user_by_username,
     get_users,
     init_database,
+    save_lessons,
     update_subject_preferences,
 )
 from models import Lesson, Recommendation, SubjectPreferences
@@ -34,6 +37,8 @@ logger = logging.getLogger(__name__)
 RESORT_CSV = Path(__file__).resolve().parents[1] / "ski_resort_data" / "data_ski_resort.csv"
 TIMEZONE = ZoneInfo("Europe/Zurich")
 NO_DATA_LABEL = "Keine Empfehlung möglich"
+
+MAX_CALENDAR_BYTES = 5_000_000  # 5 MB is far more than a semester timetable
 
 T = TypeVar("T")
 
@@ -60,8 +65,8 @@ class UnknownResortError(ValueError):
     """Raised when a ski resort is not in the resort list."""
 
 
-class UnknownUserError(ValueError):
-    """Raised when a user does not exist."""
+class UnknownUserError(LookupError):
+    """Raised when a user does not exist (handled by the web layer as 404)."""
 
 
 @dataclass
@@ -179,6 +184,30 @@ class RecommendationService:
         )
         self._timetable(user_id).add_lesson(lesson)
         return lesson
+
+    def import_calendar(self, user_id: int, data: bytes) -> int:
+        """Import all lessons of an ICS calendar file and return how many were imported.
+
+        Importing the same file again updates the lessons instead of duplicating them (same event ID).
+        """
+        self._timetable(user_id)  # checks that the user exists
+
+        if len(data) > MAX_CALENDAR_BYTES:
+            raise ValueError("Die Kalenderdatei ist zu gross.")
+
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "calendar.ics"
+                path.write_bytes(data)
+                lessons = read_calendar(path)
+        except (ValueError, KeyError) as error:
+            raise ValueError("Die Datei ist keine gültige Kalenderdatei (.ics).") from error
+
+        # All-day events (e.g. holidays) have a date instead of a time and are no lessons.
+        lessons = [lesson for lesson in lessons if isinstance(lesson.start, datetime) and lesson.end > lesson.start]
+
+        save_lessons(user_id, lessons, self.db_path)
+        return len(lessons)
 
     def remove_lesson(self, user_id: int, event_id: str) -> None:
         """Remove a lesson from the timetable."""

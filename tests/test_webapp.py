@@ -11,6 +11,30 @@ from webapp.service import TIMEZONE, RecommendationService, UnknownUserError
 
 RESORT = "Arosa Lenzerheide"
 
+CALENDAR = b"""BEGIN:VCALENDAR
+VERSION:2.0
+REFRESH-INTERVAL;VALUE=DURATION:P90M
+BEGIN:VEVENT
+UID:lesson-1
+SUMMARY:Software Engineering
+DTSTART:20270111T073000Z
+DTEND:20270111T091500Z
+END:VEVENT
+BEGIN:VEVENT
+UID:exam-1
+SUMMARY:Pr\xc3\xbcfung: Dynamik
+DTSTART:20270112T081500Z
+DTEND:20270112T094500Z
+END:VEVENT
+BEGIN:VEVENT
+UID:holiday-1
+SUMMARY:Feiertag
+DTSTART;VALUE=DATE:20270113
+DTEND;VALUE=DATE:20270114
+END:VEVENT
+END:VCALENDAR
+"""
+
 
 class FakeWeatherAPI:
     """Returns a fixed forecast instead of calling Open-Meteo."""
@@ -231,3 +255,35 @@ def test_unknown_user_returns_404(client: TestClient) -> None:
     response = client.get("/api/users/999/lessons")
 
     assert response.status_code == 404
+
+
+# --- Calendar import --------------------------------------------------------
+
+
+def test_calendar_import_skips_all_day_events(service: RecommendationService, user_id: int) -> None:
+    imported = service.import_calendar(user_id, CALENDAR)
+
+    assert imported == 2  # the holiday is not a lesson
+    assert [lesson.subject_name for lesson in service.get_lessons(user_id)] == ["Software Engineering", "Dynamik"]
+
+
+def test_importing_twice_does_not_duplicate_lessons(service: RecommendationService, user_id: int) -> None:
+    service.import_calendar(user_id, CALENDAR)
+    service.import_calendar(user_id, CALENDAR)
+
+    assert len(service.get_lessons(user_id)) == 2
+
+
+def test_calendar_upload_via_api(client: TestClient, base: str) -> None:
+    response = client.post(f"{base}/calendar", files={"file": ("stundenplan.ics", CALENDAR, "text/calendar")})
+
+    assert response.json() == {"imported": 2}
+    lessons = client.get(f"{base}/lessons").json()
+    assert lessons[0]["start"] == "08:30:00"  # 07:30 UTC is shown in Swiss time
+    assert lessons[1]["is_exam"] is True
+
+
+def test_invalid_calendar_returns_400(client: TestClient, base: str) -> None:
+    response = client.post(f"{base}/calendar", files={"file": ("kaputt.ics", b"kein Kalender", "text/calendar")})
+
+    assert response.status_code == 400

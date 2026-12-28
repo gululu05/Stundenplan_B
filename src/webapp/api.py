@@ -4,7 +4,7 @@ import logging
 from datetime import date, time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -52,6 +52,12 @@ class LessonOut(BaseModel):
     start: time
     end: time
     is_exam: bool
+
+
+class ImportResult(BaseModel):
+    """Result of a calendar import."""
+
+    imported: int
 
 
 class PreferencesIn(BaseModel):
@@ -169,20 +175,28 @@ def _add_timetable_routes(app: FastAPI, svc: RecommendationService) -> None:
                 end=data.end,
                 is_exam=data.is_exam,
             )
-        except UnknownUserError:
-            raise
         except ValueError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
 
         return _to_lesson_out(lesson)
+
+    @app.post("/api/users/{user_id}/calendar")
+    async def import_calendar(user_id: int, file: UploadFile) -> ImportResult:
+        """Import all lessons of an ICS calendar file (e.g. the FHGR timetable)."""
+        data = await file.read()
+
+        try:
+            imported = svc.import_calendar(user_id, data)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+
+        return ImportResult(imported=imported)
 
     @app.delete("/api/users/{user_id}/lessons/{event_id}", status_code=204)
     def remove_lesson(user_id: int, event_id: str) -> None:
         """Remove a lesson from the user's timetable."""
         try:
             svc.remove_lesson(user_id, event_id)
-        except UnknownUserError:
-            raise
         except ValueError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
 
@@ -217,8 +231,6 @@ def _add_subject_routes(app: FastAPI, svc: RecommendationService) -> None:
                     can_catch_up=data.can_catch_up,
                 ),
             )
-        except UnknownUserError:
-            raise
         except ValueError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
 

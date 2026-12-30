@@ -42,8 +42,6 @@ Based on this information, the app evaluates the snow conditions and academic co
 
 ## Installation and Setup
 
-The project is still under development. The following steps set up the Python development environment. The application may not yet be fully functional.
-
 ### Prerequisites
 
 - Git
@@ -157,7 +155,6 @@ Changes are developed in separate branches and integrated through pull requests.
 ├── .dockerignore           # Files excluded from Docker builds
 ├── docs/
 │   ├── architecture.md     # Architecture documentation
-│   └── retro.md            # Retrospectives
 ├── .env.example            # Example environment variables
 ├── .gitignore              # Files excluded from Git
 ├── README.md               # Project documentation

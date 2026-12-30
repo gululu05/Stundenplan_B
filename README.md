@@ -10,7 +10,7 @@ Users can specify how important each subject is to them and whether the lessons 
 
 Based on this information, the app evaluates the snow conditions and academic commitments. It then calculates **whether skipping classes for a day of skiing is worth it** and provides a recommendation.
 
-## Planned Features
+## Features
 
 - **Weather Data via API:** Retrieve the weather forecast for the following day.
 - **Snow Conditions:** Analyze snowfall amounts from the previous night and recent days.
@@ -32,7 +32,7 @@ Based on this information, the app evaluates the snow conditions and academic co
 
 | Component | Technology |
 |---|---|
-| Programming Language | Python 3.12 slim|
+| Programming Language | Python 3.12|
 | Package Management | pip / requirements.txt |
 | Weather API | Open-Meteo |
 | Configuration | Environment variables (.env) |
@@ -47,7 +47,7 @@ The project is still under development. The following steps set up the Python de
 ### Prerequisites
 
 - Git
-- Python (planned version: 3.14)
+- Python (planned version: 3.12)
 
 ### Installation
 

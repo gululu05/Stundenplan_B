@@ -99,10 +99,44 @@ To change the configuration, edit the corresponding values in the local .env fil
 
 ### Run the Application
 
-Once the entry point has been implemented, the application should be runnable with the following command:
+Start the web application from the project root (with the virtual environment activated):
 
 ```bash
 python src/main.py
+```
+
+Then open <http://127.0.0.1:8000> in the browser.
+
+1. Add your lessons in **Stundenplan** (subject, date, time, exam yes/no).
+2. Rate each subject in **Fächer bewerten** (importance 1–5, recorded, can be made up).
+3. Choose a ski resort and click **Berechnen** to get the recommendation for tomorrow.
+
+Timetable and ratings are stored in `data/stundenplanb.db` (created automatically).
+
+Optional environment variables:
+
+| Variable | Default | Description |
+|---|---|---|
+| `HOST` | `127.0.0.1` | Address the server listens on |
+| `PORT` | `8000` | Port of the web server |
+
+The interactive API documentation is available at <http://127.0.0.1:8000/docs>.
+
+### Run with Docker
+
+```bash
+docker compose up --build
+```
+
+The application is then available at <http://localhost:8000>. The database is kept in the local `data/` folder.
+
+### Run the Checks
+
+```bash
+ruff check --fix .
+ruff format .
+mypy
+pytest
 ```
 
 ## Development Process and Community Rules
@@ -129,9 +163,19 @@ Changes are developed in separate branches and integrated through pull requests.
 ├── README.md               # Project documentation
 ├── requirements-dev.txt    # Development dependencies
 ├── requirements.txt        # Python dependencies
-└── src/
-    ├── config.py           # Configuration
-    └── main.py             # Application entry point
+├── src/
+│   ├── main.py             # Application entry point (starts the web server)
+│   ├── config.py           # Configuration
+│   ├── database.py         # SQLite database access
+│   ├── models.py           # Shared data models
+│   ├── location/           # Geocoding API
+│   ├── weather/            # Weather forecast API
+│   ├── snow_conditions/    # Snowfall API and snow rating
+│   ├── ski_resort_data/    # Ski resort list (CSV)
+│   ├── timetable/          # Personal timetable
+│   ├── recommendation/     # Recommendation engine
+│   └── webapp/             # FastAPI web interface and integration service
+└── tests/                  # Unit and integration tests
 ```
 
 ## Architecture

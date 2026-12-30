@@ -195,6 +195,28 @@ def create_user(username: str, path: Path = DB_PATH) -> int:
         return user_id
 
 
+def get_users(path: Path = DB_PATH) -> dict[int, str]:
+    """Return user IDs and names."""
+    with closing(connect_database(path)) as connection:
+        rows = connection.execute("SELECT user_id, username FROM users ORDER BY username").fetchall()
+
+    return dict(rows)
+
+
+def get_user_by_username(username: str, path: Path = DB_PATH) -> int | None:
+    """Return the user ID or None if the user does not exist."""
+    with closing(connect_database(path)) as connection:
+        row = connection.execute(
+            "SELECT user_id FROM users WHERE username = ?",
+            (username,),
+        ).fetchone()
+
+    if row is None:
+        return None
+
+    return int(row[0])
+
+
 def get_subject_preferences(
     user_id: int,
     path: Path = DB_PATH,
@@ -259,16 +281,17 @@ def get_subjects(
     user_id: int,
     path: Path = DB_PATH,
 ) -> dict[str, str]:
-    """Return subject IDs and names belonging to a user."""
+    """Return subject IDs and names that are in the timetable of a user."""
     with closing(connect_database(path)) as connection:
         rows = connection.execute(
             """
             SELECT subject_id, subject_name
             FROM subjects
             WHERE user_id = ?
+            AND subject_id IN (SELECT subject_id FROM lessons WHERE user_id = ?)
             ORDER BY subject_name
             """,
-            (user_id,),
+            (user_id, user_id),
         ).fetchall()
 
     return {row[0]: row[1] for row in rows}

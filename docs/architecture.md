@@ -57,30 +57,26 @@ Represents the personal preferences of a user for a subject.
 
 Preferences are initially set to `None`, indicating that the user has not configured them yet.
 
-## 3. Calendar Import Interface
+## 3. Calendar Import
 
-The calendar import module should convert ICS calendar events into `Lesson` objects.
+The calendar import is implemented in `src/calendar_import.py`.
+It reads an ICS file and converts the events into `Lesson` objects.
 
-| ICS property | Lesson attribute |
-|---|---|
-| `UID` | `event_id` |
-| `SUMMARY` | `subject_name` |
-| `DTSTART` | `start` |
-| `DTEND` | `end` |
-| `LOCATION` | `location` |
-| `DESCRIPTION` | `description` |
+- `read_calendar(path)` returns a list of lessons.
+- `import_calendar(user_id, path)` saves the lessons in the database.
 
-Subject IDs should be generated dynamically from the subject name:
+Subject IDs are generated automatically from the subject name.
+Exams are detected by the prefix `Prüfung:`.
+Existing lessons are updated when importing the same calendar again.
+
+### Example
 
 ```python
-subject_id = " ".join(subject_name.split()).casefold()
+from pathlib import Path
+from calendar_import import import_calendar
+
+import_calendar(user_id, Path("basic.ics"))
 ```
-
-For FHGR examinations, the prefix `Prüfung: ` should be removed from the subject name and `is_exam` should be set to `True`.
-
-Datetime values should include timezone information.
-
-No subjects are hardcoded. New subjects are automatically added to the database when lessons are saved.
 
 ## 4. Database Interface
 
@@ -90,6 +86,8 @@ All database functions are implemented in `src/database.py`.
 |---|---|---|
 | `init_database()` | `None` | Initializes the database. |
 | `create_user(username)` | `int` | Creates a user and returns the user ID. |
+| `get_users()` | `dict[int, str]` | Returns all user IDs and usernames. |
+| `get_user_by_username(username)` | `int \| None` | Returns the user ID or None if the user does not exist. |
 | `save_lessons(user_id, lessons)` | `None` | Stores lessons and creates missing subjects and preferences. |
 | `get_lessons(user_id)` | `list[Lesson]` | Returns all stored lessons of a user. |
 | `delete_lesson(user_id, event_id)` | `None` | Deletes a lesson. Raises `ValueError` if it does not exist. |

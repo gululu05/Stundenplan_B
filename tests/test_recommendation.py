@@ -110,7 +110,7 @@ def test_weather_group_unknown_code() -> None:
 # --- lesson_cost / academic_cost ------------------------------------------
 
 
-def make_lesson(minutes: int = 105, subject_id: str = "software engineering", is_exam: bool = False) -> Lesson:
+def make_lesson(minutes: int = 90, subject_id: str = "software engineering", is_exam: bool = False) -> Lesson:
     """Build a lesson with the given duration."""
     start = datetime(2026, 12, 7, 8, 30, tzinfo=UTC)
     return Lesson(
@@ -163,7 +163,7 @@ def test_missing_importance_uses_default() -> None:
 
 
 def test_double_length_lesson_costs_double() -> None:
-    assert lesson_cost(make_lesson(minutes=210), make_prefs(5)) == 10.0
+    assert lesson_cost(make_lesson(minutes=180), make_prefs(5)) == 10.0
 
 
 def test_no_lessons_cost_nothing() -> None:

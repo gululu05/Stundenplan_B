@@ -181,7 +181,7 @@ def test_complete_workflow(client: TestClient, base: str) -> None:
     # 1. Add a lesson for tomorrow
     response = client.post(
         f"{base}/lessons",
-        json={"subject_name": "Mathematik", "day": tomorrow(), "start": "08:30", "end": "12:00"},
+        json={"subject_name": "Mathematik", "day": tomorrow(), "start": "08:30", "end": "11:30"},
     )
     assert response.status_code == 201
 

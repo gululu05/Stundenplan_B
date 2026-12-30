@@ -74,7 +74,7 @@ def ski_conditions_score(snow_data: SnowData | None, forecast: WeatherForecast |
 DEFAULT_IMPORTANCE = 3  # used when the user has not rated a subject
 RECORDED_FACTOR = 0.25  # lesson is recorded
 CATCH_UP_FACTOR = 0.5  # lesson can be made up in another way
-LESSON_UNIT_MINUTES = 105  # one double lesson
+LESSON_UNIT_MINUTES = 90  # one double lesson (2 x 45 min, as in the FHGR calendar)
 FULL_DAY_COST = 20.0  # 4 double lessons x importance 5 -> academic cost 10
 
 

@@ -281,16 +281,17 @@ def get_subjects(
     user_id: int,
     path: Path = DB_PATH,
 ) -> dict[str, str]:
-    """Return subject IDs and names belonging to a user."""
+    """Return subject IDs and names that are in the timetable of a user."""
     with closing(connect_database(path)) as connection:
         rows = connection.execute(
             """
             SELECT subject_id, subject_name
             FROM subjects
             WHERE user_id = ?
+            AND subject_id IN (SELECT subject_id FROM lessons WHERE user_id = ?)
             ORDER BY subject_name
             """,
-            (user_id,),
+            (user_id, user_id),
         ).fetchall()
 
     return {row[0]: row[1] for row in rows}

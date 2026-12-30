@@ -129,6 +129,34 @@ def test_get_subjects(tmp_path: Path) -> None:
     assert get_subjects(user_b, db_path) == {}
 
 
+def test_get_subjects_after_delete(tmp_path: Path) -> None:
+    db_path = tmp_path / "test.db"
+    init_database(db_path)
+
+    user_a = create_user("Student_A", db_path)
+
+    lesson_1 = Lesson(
+        event_id="event_1",
+        subject_id="dynamik",
+        subject_name="Dynamik",
+        start=datetime(2026, 11, 25, 8, 15, tzinfo=UTC),
+        end=datetime(2026, 11, 25, 9, 45, tzinfo=UTC),
+    )
+    lesson_2 = Lesson(
+        event_id="event_2",
+        subject_id="physik",
+        subject_name="Physik",
+        start=datetime(2026, 11, 25, 10, 0, tzinfo=UTC),
+        end=datetime(2026, 11, 25, 11, 30, tzinfo=UTC),
+    )
+
+    save_lessons(user_a, [lesson_1, lesson_2], db_path)
+    delete_lesson(user_a, "event_1", db_path)
+
+    # Dynamik has no lessons anymore, so only Physik should be returned
+    assert get_subjects(user_a, db_path) == {"physik": "Physik"}
+
+
 def test_delete_lesson(tmp_path: Path) -> None:
     db_path = tmp_path / "test.db"
     init_database(db_path)
